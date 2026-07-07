@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>World Cup 2026 — Bracket Predictor</title>
+<style>
+  :root{
+    --bg:#0e1116;
+    --panel:#161b22;
+    --panel-2:#1c232d;
+    --line:#2a323d;
+    --text:#e6edf3;
+    --muted:#8b98a5;
+    --green:#238636;
+    --green-soft:rgba(46,160,67,.16);
+    --green-line:#2ea043;
+    --pick-line:#58a6ff;
+    --pick-soft:rgba(56,139,253,.14);
+    --today:#f0883e;
+    --radius:12px;
+  }
+  @media (prefers-color-scheme: light){
+    :root{
+      --bg:#f5f7fa;
+      --panel:#ffffff;
+      --panel-2:#f0f3f7;
+      --line:#dfe4ea;
+      --text:#1c2128;
+      --muted:#5b6672;
+      --green-soft:rgba(46,160,67,.14);
+    }
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;
+    line-height:1.4;
+  }
+  header{
+    padding:26px 22px 14px;
+    max-width:1400px;
+    margin:0 auto;
+  }
+  .title{
+    display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;
+  }
+  h1{font-size:26px;margin:0;letter-spacing:-.02em;font-weight:700;}
+  .sub{color:var(--muted);font-size:13px;}
+  .toolbar{
+    margin-top:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;
+  }
+  button.reset{
+    background:var(--panel-2);color:var(--text);
+    border:1px solid var(--line);border-radius:8px;
+    padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer;
+    transition:border-color .15s, background .15s;
+  }
+  button.reset:hover{border-color:var(--muted);}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;color:var(--muted);font-size:12px;}
+  .legend span{display:inline-flex;align-items:center;gap:6px;}
+  .dot{width:11px;height:11px;border-radius:3px;display:inline-block;}
+  .dot.confirmed{background:var(--green);}
+  .dot.pick{background:var(--pick-soft);border:1.5px solid var(--pick-line);}
+  .dot.today{background:var(--today);}
+
+  .scroll{
+    overflow-x:auto;
+    padding:8px 22px 40px;
+  }
+  .board{
+    display:flex;
+    gap:34px;
+    align-items:stretch;
+    min-width:max-content;
+    margin:0 auto;
+  }
+  .col{
+    display:flex;
+    flex-direction:column;
+    justify-content:space-around;
+    gap:18px;
+    min-width:220px;
+  }
+  .col-head{
+    font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;
+    color:var(--muted);margin-bottom:2px;text-align:center;
+  }
+  .match{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    overflow:hidden;
+    box-shadow:0 1px 2px rgba(0,0,0,.15);
+  }
+  .match .meta{
+    display:flex;justify-content:space-between;align-items:center;
+    padding:6px 10px;font-size:10.5px;color:var(--muted);
+    background:var(--panel-2);border-bottom:1px solid var(--line);
+    letter-spacing:.03em;
+  }
+  .badge-today{
+    background:var(--today);color:#1c2128;font-weight:700;
+    padding:1px 7px;border-radius:999px;font-size:10px;letter-spacing:.04em;
+  }
+  .team{
+    display:flex;align-items:center;gap:9px;
+    padding:10px 12px;
+    border-top:1px solid transparent;
+    position:relative;
+  }
+  .team + .team{border-top:1px solid var(--line);}
+  .team .flag{font-size:19px;line-height:1;width:22px;text-align:center;}
+  .team .name{font-weight:600;font-size:14px;flex:1;white-space:nowrap;}
+  .team .prob{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;}
+  .team .score{
+    font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;
+    min-width:16px;text-align:right;
+  }
+  /* clickable */
+  .match.open .team.clickable{cursor:pointer;transition:background .12s;}
+  .match.open .team.clickable:hover{background:var(--panel-2);}
+  /* states */
+  .team.winner{background:var(--green-soft);}
+  .team.winner .name{color:var(--text);}
+  .team.loser{opacity:.4;}
+  .team.loser .name{text-decoration:line-through;text-decoration-color:var(--muted);}
+  .team.picked{
+    background:var(--pick-soft);
+    box-shadow:inset 3px 0 0 var(--pick-line);
+  }
+  .team.picked .name{color:var(--text);}
+  .team.confirmed-win{box-shadow:inset 3px 0 0 var(--green-line);}
+  .team.tbd{opacity:.45;font-style:italic;}
+  .team.tbd .name{color:var(--muted);font-weight:500;}
+
+  /* champion */
+  .champ-col{justify-content:center;}
+  .champion{
+    background:linear-gradient(160deg,var(--panel),var(--panel-2));
+    border:1px solid var(--line);
+    border-radius:16px;
+    padding:26px 22px;
+    text-align:center;
+    min-width:220px;
+    position:relative;
+  }
+  .champion.filled{border-color:var(--green-line);box-shadow:0 0 0 1px var(--green-line),0 8px 30px rgba(35,134,54,.18);}
+  .champion .cap{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);}
+  .champion .trophy{font-size:40px;margin:8px 0 4px;}
+  .champion .cflag{font-size:46px;line-height:1;margin:6px 0;}
+  .champion .cname{font-size:22px;font-weight:800;letter-spacing:-.02em;}
+  .champion .cprob{font-size:13px;color:var(--muted);margin-top:4px;}
+  .champion .empty{color:var(--muted);font-size:14px;margin-top:8px;}
+
+  footer{color:var(--muted);font-size:11.5px;text-align:center;padding:0 22px 30px;max-width:1400px;margin:0 auto;}
+</style>
+</head>
+<body>
+<header>
+  <div class="title">
+    <h1>World Cup 2026 — Bracket Predictor</h1>
+    <span class="sub">As of 7 July 2026 · pick the winners</span>
+  </div>
+  <div class="toolbar">
+    <button class="reset" id="reset">↺ Reset predictions</button>
+    <div class="legend">
+      <span><i class="dot confirmed"></i>Confirmed result</span>
+      <span><i class="dot pick"></i>Your pick</span>
+      <span><i class="dot today"></i>Playing today</span>
+    </div>
+  </div>
+</header>
+
+<div class="scroll">
+  <div class="board" id="board"></div>
+</div>
+
+<footer>All data hardcoded · no live scores · win probabilities are illustrative.</footer>
+
+<script>
+(function(){
+  "use strict";
+
+  // ---- Teams ----
+  var T = {
+    MAR:{n:"Morocco",     f:"🇲🇦", p:4},
+    FRA:{n:"France",      f:"🇫🇷", p:21},
+    NOR:{n:"Norway",      f:"🇳🇴", p:8},
+    ENG:{n:"England",     f:"🏴󠁧󠁢󠁥󠁮󠁧󠁿", p:12},
+    BEL:{n:"Belgium",     f:"🇧🇪", p:3},
+    ESP:{n:"Spain",       f:"🇪🇸", p:19},
+    ARG:{n:"Argentina",   f:"🇦🇷", p:18},
+    EGY:{n:"Egypt",       f:"🇪🇬", p:1},
+    SUI:{n:"Switzerland", f:"🇨🇭", p:2},
+    COL:{n:"Colombia",    f:"🇨🇴", p:3},
+    // eliminated (used only as confirmed R16 losers, not rendered)
+    CAN:{n:"Canada",   f:"🇨🇦", p:null},
+    PAR:{n:"Paraguay", f:"🇵🇾", p:null},
+    BRA:{n:"Brazil",   f:"🇧🇷", p:null},
+    MEX:{n:"Mexico",   f:"🇲🇽", p:null},
+    USA:{n:"USA",      f:"🇺🇸", p:null},
+    POR:{n:"Portugal", f:"🇵🇹", p:null}
+  };
+
+  // ---- Matches ----
+  // src: {team:"XXX"} fixed  OR  {from:"MATCHID"} winner-of
+  var M = {
+    // Confirmed R16 (not rendered; feed the QFs)
+    R16_1:{conf:"MAR", score:["3","0"], a:{team:"MAR"}, b:{team:"CAN"}},
+    R16_2:{conf:"FRA", score:["1","0"], a:{team:"FRA"}, b:{team:"PAR"}},
+    R16_3:{conf:"NOR", score:["2","1"], a:{team:"NOR"}, b:{team:"BRA"}},
+    R16_4:{conf:"ENG", score:null,      a:{team:"ENG"}, b:{team:"MEX"}},
+    R16_5:{conf:"BEL", score:["4","1"], a:{team:"BEL"}, b:{team:"USA"}},
+    R16_6:{conf:"ESP", score:null,      a:{team:"ESP"}, b:{team:"POR"}},
+
+    // Open R16 — today
+    R16_7:{today:true, meta:"Round of 16 · Today", a:{team:"ARG"}, b:{team:"EGY"}},
+    R16_8:{today:true, meta:"Round of 16 · Today", a:{team:"SUI"}, b:{team:"COL"}},
+
+    // Quarter-finals
+    QF1:{meta:"QF1 · Jul 9 · Boston",       a:{from:"R16_1"}, b:{from:"R16_2"}},
+    QF2:{meta:"QF2 · Jul 10 · Los Angeles", a:{from:"R16_5"}, b:{from:"R16_6"}},
+    QF3:{meta:"QF3 · Jul 11 · Miami",       a:{from:"R16_3"}, b:{from:"R16_4"}},
+    QF4:{meta:"QF4 · Jul 11 · Kansas City", a:{from:"R16_7"}, b:{from:"R16_8"}},
+
+    // Semi-finals
+    SF1:{meta:"SF1 · Jul 14 · Dallas",  a:{from:"QF1"}, b:{from:"QF2"}},
+    SF2:{meta:"SF2 · Jul 15 · Atlanta", a:{from:"QF3"}, b:{from:"QF4"}},
+
+    // Final
+    FINAL:{meta:"Final · Jul 19 · MetLife, NJ", a:{from:"SF1"}, b:{from:"SF2"}}
+  };
+
+  // user picks: matchId -> teamId
+  var picks = {};
+
+  // Resolve which team currently fills a slot spec (or null if TBD)
+  function resolveSlot(spec){
+    if(!spec) return null;
+    if(spec.team) return spec.team;
+    if(spec.from) return winnerOf(spec.from);
+    return null;
+  }
+  // Winner of a match: confirmed winner, else user pick (only if pick is still valid)
+  function winnerOf(id){
+    var m = M[id];
+    if(!m) return null;
+    if(m.conf) return m.conf;
+    return picks[id] || null;
+  }
+
+  // Normalize: drop any pick that is no longer one of its match's resolved teams.
+  // Repeat until stable so clears cascade downstream.
+  function normalize(){
+    var changed = true, guard = 0;
+    while(changed && guard++ < 20){
+      changed = false;
+      for(var id in M){
+        var m = M[id];
+        if(m.conf) continue;
+        if(!picks[id]) continue;
+        var a = resolveSlot(m.a), b = resolveSlot(m.b);
+        if(picks[id] !== a && picks[id] !== b){
+          delete picks[id];
+          changed = true;
+        }
+      }
+    }
+  }
+
+  function setPick(id, team){
+    if(picks[id] === team){ delete picks[id]; } // click winner again to deselect
+    else { picks[id] = team; }
+    normalize();
+    render();
+  }
+
+  // ---- Rendering ----
+  var board = document.getElementById("board");
+
+  function teamRow(matchId, team, opts){
+    var row = document.createElement("div");
+    row.className = "team";
+    if(team === null){
+      row.classList.add("tbd");
+      row.innerHTML = '<span class="flag">—</span><span class="name">TBD</span>';
+      return row;
+    }
+    var t = T[team];
+    var flag = document.createElement("span"); flag.className="flag"; flag.textContent=t.f;
+    var name = document.createElement("span"); name.className="name"; name.textContent=t.n;
+    row.appendChild(flag); row.appendChild(name);
+
+    // score (confirmed only) or probability
+    if(opts.score){
+      var sc = document.createElement("span"); sc.className="score"; sc.textContent=opts.score;
+      row.appendChild(sc);
+    } else if(t.p !== null){
+      var pr = document.createElement("span"); pr.className="prob"; pr.textContent=t.p+"%";
+      row.appendChild(pr);
+    }
+
+    // state classes
+    if(opts.confirmed){
+      if(opts.isWinner){ row.classList.add("winner","confirmed-win"); }
+      else { row.classList.add("loser"); }
+    } else if(opts.open){
+      row.classList.add("clickable");
+      if(opts.isPicked){ row.classList.add("winner","picked"); }
+      row.addEventListener("click", function(){ setPick(matchId, team); });
+    }
+    return row;
+  }
+
+  function matchCard(id){
+    var m = M[id];
+    var a = resolveSlot(m.a), b = resolveSlot(m.b);
+    var confirmed = !!m.conf;
+    var open = !confirmed && a !== null && b !== null; // needs both teams to be pickable
+    var win = winnerOf(id);
+
+    var card = document.createElement("div");
+    card.className = "match" + (open ? " open" : "");
+
+    // meta bar
+    var meta = document.createElement("div"); meta.className="meta";
+    var label = document.createElement("span"); label.textContent = m.meta || "";
+    meta.appendChild(label);
+    if(m.today){
+      var tb = document.createElement("span"); tb.className="badge-today"; tb.textContent="TODAY";
+      meta.appendChild(tb);
+    } else if(confirmed){
+      var fin = document.createElement("span"); fin.textContent="FINAL"; fin.style.fontWeight="700";
+      meta.appendChild(fin);
+    }
+    card.appendChild(meta);
+
+    var scoreA = (confirmed && m.score) ? m.score[m.conf===a?0:1] : null;
+    var scoreB = (confirmed && m.score) ? m.score[m.conf===b?0:1] : null;
+
+    card.appendChild(teamRow(id, a, {
+      confirmed:confirmed, isWinner:win===a, open:open, isPicked:picks[id]===a, score:scoreA
+    }));
+    card.appendChild(teamRow(id, b, {
+      confirmed:confirmed, isWinner:win===b, open:open, isPicked:picks[id]===b, score:scoreB
+    }));
+    return card;
+  }
+
+  function column(headTxt, ids){
+    var col = document.createElement("div"); col.className="col";
+    var h = document.createElement("div"); h.className="col-head"; h.textContent=headTxt;
+    col.appendChild(h);
+    ids.forEach(function(id){ col.appendChild(matchCard(id)); });
+    return col;
+  }
+
+  function championCol(){
+    var col = document.createElement("div"); col.className="col champ-col";
+    var h = document.createElement("div"); h.className="col-head"; h.textContent="Champion";
+    col.appendChild(h);
+
+    var champ = winnerOf("FINAL");
+    var box = document.createElement("div"); box.className="champion" + (champ?" filled":"");
+    if(champ){
+      var t = T[champ];
+      box.innerHTML =
+        '<div class="cap">🏆 Predicted Winner</div>' +
+        '<div class="cflag">'+t.f+'</div>' +
+        '<div class="cname">'+t.n+'</div>' +
+        '<div class="cprob">'+(t.p!==null?t.p+'% pre-tournament win prob':'')+'</div>';
+    } else {
+      box.innerHTML =
+        '<div class="cap">Champion</div>' +
+        '<div class="trophy">🏆</div>' +
+        '<div class="empty">Pick the Final to crown a winner</div>';
+    }
+    col.appendChild(box);
+    return col;
+  }
+
+  function render(){
+    board.innerHTML = "";
+    board.appendChild(column("Today · R16", ["R16_7","R16_8"]));
+    board.appendChild(column("Quarter-finals", ["QF1","QF2","QF3","QF4"]));
+    board.appendChild(column("Semi-finals", ["SF1","SF2"]));
+    board.appendChild(column("Final", ["FINAL"]));
+    board.appendChild(championCol());
+  }
+
+  document.getElementById("reset").addEventListener("click", function(){
+    picks = {};
+    render();
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
